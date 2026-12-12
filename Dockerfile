@@ -125,8 +125,10 @@ ARG CLAUDE_CODE_VERSION=2.1.258
 RUN curl -fsSL https://claude.ai/install.sh | bash -s -- "${CLAUDE_CODE_VERSION}"
 USER root
 
-# Install OpenAI Codex CLI globally (always use latest version)
-RUN npm install -g @openai/codex
+# Pin the build-time Codex CLI so version updates invalidate Docker's install cache.
+# Keep the default in sync with build.sh; session startup still matches the host CLI.
+ARG CODEX_VERSION=0.177.3
+RUN npm install -g "@openai/codex@${CODEX_VERSION}"
 RUN npm install -g @decisional/cli
 
 # Expose package-manager shims for repos like OpenClaw/OpenDex that invoke pnpm directly.

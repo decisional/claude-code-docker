@@ -281,6 +281,11 @@ CLAUDE_CODE_VERSION="${CLAUDE_CODE_VERSION:-2.1.258}"
 echo "   Claude Code CLI: ${CLAUDE_CODE_VERSION} (pinned)"
 BUILD_ARGS+=(--build-arg "CLAUDE_CODE_VERSION=${CLAUDE_CODE_VERSION}")
 
+# Pin the build-time Codex CLI. Keep this default in sync with Dockerfile.
+CODEX_VERSION="${CODEX_VERSION:-0.177.3}"
+echo "   Codex CLI: ${CODEX_VERSION} (build-time version)"
+BUILD_ARGS+=(--build-arg "CODEX_VERSION=${CODEX_VERSION}")
+
 DOCKER_CACHE_ARGS=()
 if [ "$NO_CACHE" = true ]; then
     DOCKER_CACHE_ARGS+=(--no-cache)
