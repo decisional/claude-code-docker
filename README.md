@@ -344,7 +344,7 @@ docker run -it --rm \
 
 - Node.js 20
 - Claude Code CLI (native Linux build matching the host CLI at session start)
-- OpenAI Codex CLI (Linux build matching the host CLI at session start)
+- OpenAI Codex CLI (image default `0.177.3`, configurable via `CODEX_VERSION`; matches the host CLI at session start)
 - Python 3 with pip, venv, Poetry, and common packages (psycopg2-binary, requests)
 - Go 1.23.5
 - Git
