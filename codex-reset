@@ -11,6 +11,9 @@
 
 set -e
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$SCRIPT_DIR/scripts/launch-codex.sh"
+
 INSTANCE_NAME=""
 USE_TMUX="false"
 
@@ -39,7 +42,7 @@ echo ""
 
 # Check if container exists and is running
 if docker ps -q -f name="^${CONTAINER_NAME}$" 2>/dev/null | grep -q .; then
-    docker-compose -p "$PROJECT_NAME" exec -e RESET_TO_MAIN=true -e LLM_TYPE=codex -e USE_TMUX="$USE_TMUX" -it claude-code /entrypoint.sh codex
+    launch_codex "$CONTAINER_NAME" -e RESET_TO_MAIN=true -e LLM_TYPE=codex -e USE_TMUX="$USE_TMUX"
 else
     if docker ps -aq -f name="^${CONTAINER_NAME}$" 2>/dev/null | grep -q .; then
         echo "❌ Container exists but is not running"

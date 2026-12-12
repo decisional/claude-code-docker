@@ -203,7 +203,7 @@ Manage Codex CLI instances with the same commands, just use `codex-` prefix:
 # Or specify a custom name
 ./codex-start my-project
 
-# Resume/connect to an existing instance (preserves branch state)
+# Open a separate CLI in a running container (answer N to keep the branch)
 ./codex-exec my-project
 
 # Reset instance to latest main (for starting a new task on same container)
@@ -224,6 +224,16 @@ Manage Codex CLI instances with the same commands, just use `codex-` prefix:
 # Remove all stopped Codex instances
 ./codex-clean
 ```
+
+Fresh Codex sessions use `--no-daemon` when the container CLI supports it.
+This keeps the model picker on the installed CLI version even when the shared
+`codex-data` directory points to an older background server. Older CLIs keep
+their original launch arguments. No rebuild or daemon update is needed.
+
+Desktop and `./codex-start my-project --tmux` reattach to a live conversation
+without changing its CLI, configuration, or model list. To use a newer model
+while that conversation runs, use `./codex-exec my-project`, answer **N**, and
+open `/model`. Both sessions share the same working tree.
 
 **How it works:**
 - Each instance gets its own isolated container

@@ -8,6 +8,7 @@ set -e
 
 # Determine script directory early (needed for sourcing .env and finding project files)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$SCRIPT_DIR/scripts/launch-codex.sh"
 
 # Source .env to read project configuration (GIT_REPO_URL, NPM_INSTALL_DIR, etc.)
 if [ -f "$SCRIPT_DIR/.env" ]; then
@@ -111,6 +112,14 @@ echo "   Project: $PROJECT_NAME"
 echo "   Repo: $REPO_OVERRIDE"
 echo ""
 
+# Reconnecting should not depend on CLI upgrades or overwrite a live session's
+# shared config with the host's (possibly newer) default model.
+if [ "$USE_TMUX" = "true" ] && docker exec "$CONTAINER_NAME" tmux has-session -t llm-session 2>/dev/null; then
+    echo "🔄 Reattaching to existing tmux session..."
+    emit_desktop_input_ready_marker
+    exec docker exec -it "$CONTAINER_NAME" tmux -u attach-session -d -t llm-session
+fi
+
 # Sync Codex credentials from host to codex-data (mounted into container)
 if [ -f "$HOME/.codex/auth.json" ]; then
     cp "$HOME/.codex/auth.json" "$SCRIPT_DIR/codex-data/auth.json"
@@ -175,14 +184,14 @@ if docker ps -q -f name="^${CONTAINER_NAME}$" 2>/dev/null | grep -q .; then
     # Copy skills from repo if they exist
     if [ -d "$SCRIPT_DIR/.claude/skills" ]; then
         echo "  Copying skills..."
-        docker-compose -p "$PROJECT_NAME" exec -T claude-code mkdir -p /home/node/.codex/skills
+        docker exec "$CONTAINER_NAME" mkdir -p /home/node/.codex/skills
         docker cp "$SCRIPT_DIR/.claude/skills/." "${CONTAINER_NAME}:/home/node/.codex/skills/"
     fi
 
     # Copy commands from repo if they exist
     if [ -d "$SCRIPT_DIR/.claude/commands" ]; then
         echo "  Copying commands..."
-        docker-compose -p "$PROJECT_NAME" exec -T claude-code mkdir -p /home/node/.codex/commands
+        docker exec "$CONTAINER_NAME" mkdir -p /home/node/.codex/commands
         docker cp "$SCRIPT_DIR/.claude/commands/." "${CONTAINER_NAME}:/home/node/.codex/commands/"
     fi
 
@@ -204,25 +213,6 @@ if docker ps -q -f name="^${CONTAINER_NAME}$" 2>/dev/null | grep -q .; then
             echo "  Copying project .env to $ENV_DEST..."
             docker cp "$ENV_SOURCE" "${CONTAINER_NAME}:${ENV_DEST}"
         fi
-    fi
-
-    echo "  Connecting to existing instance..."
-    echo ""
-    if [ "$USE_TMUX" = "true" ]; then
-        # Fast re-attach: if the container already has a tmux session, attach
-        # directly instead of re-running the full entrypoint (which re-checks
-        # credentials, git status, etc. and can get stuck).
-        if docker exec "$CONTAINER_NAME" tmux has-session -t llm-session 2>/dev/null; then
-            echo "🔄 Reattaching to existing tmux session..."
-            echo ""
-            emit_desktop_input_ready_marker
-            docker exec -it "$CONTAINER_NAME" tmux -u attach-session -d -t llm-session
-        else
-            # No tmux session — run entrypoint to start a fresh one
-            docker exec $ENV_OVERRIDE -it "$CONTAINER_NAME" /entrypoint.sh codex
-        fi
-    else
-        docker exec $ENV_OVERRIDE -it "$CONTAINER_NAME" /entrypoint.sh codex
     fi
 else
     # Check if container exists but is stopped
@@ -307,8 +297,8 @@ else
             docker cp "$ENV_SOURCE" "${CONTAINER_NAME}:${ENV_DEST}" 2>/dev/null || echo "  (Could not copy project .env, continuing anyway...)"
         fi
     fi
-
-    echo "  Launching Codex CLI..."
-    echo ""
-    docker exec $ENV_OVERRIDE -it "$CONTAINER_NAME" /entrypoint.sh codex
 fi
+
+echo "  Launching Codex CLI..."
+echo ""
+launch_codex "$CONTAINER_NAME" $ENV_OVERRIDE
