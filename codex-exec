@@ -5,6 +5,9 @@
 
 set -e
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$SCRIPT_DIR/scripts/launch-codex.sh"
+
 # Get instance name from argument or use current directory name
 if [ -n "$1" ]; then
     INSTANCE_NAME="$1"
@@ -20,13 +23,15 @@ echo ""
 
 # Check if container exists and is running
 if docker ps -q -f name="^${CONTAINER_NAME}$" 2>/dev/null | grep -q .; then
-    RESET_FLAG=""
+    RESET_TO_MAIN=false
     read -p "Reset to latest main? (y/N) " -n 1 -r
     echo
     if [[ $REPLY =~ ^[Yy]$ ]]; then
-        RESET_FLAG="-e RESET_TO_MAIN=true"
+        RESET_TO_MAIN=true
     fi
-    docker-compose -p "$PROJECT_NAME" exec $RESET_FLAG -e LLM_TYPE=codex -it claude-code /entrypoint.sh codex
+    # A container created by Desktop may have USE_TMUX=true in its environment.
+    # Open a separate foreground CLI without taking over its live pane.
+    launch_codex "$CONTAINER_NAME" -e RESET_TO_MAIN="$RESET_TO_MAIN" -e LLM_TYPE=codex -e USE_TMUX=false
 else
     if docker ps -aq -f name="^${CONTAINER_NAME}$" 2>/dev/null | grep -q .; then
         echo "❌ Container exists but is not running"
