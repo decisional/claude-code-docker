@@ -43,6 +43,24 @@ sync_opendex_key() {
     fi
 }
 
+# Refresh Azure CLI auth from the host on every launch so a new `az login` reaches
+# running and new sessions (azure-data is bind-mounted at /home/node/.azure).
+# Copies auth/profile state only; skips caches (logs/, telemetry/, commands/, indexes).
+sync_azure_credentials() {
+    local src="$HOME/.azure" dst="$SCRIPT_DIR/azure-data" f
+    if [ ! -f "$src/azureProfile.json" ]; then
+        echo "  (No host Azure login at $src; run 'az login' to enable az in sessions)"
+        return 0
+    fi
+    mkdir -p "$dst"
+    for f in azureProfile.json clouds.config config msal_token_cache.json msal_http_cache.bin \
+             az.json az.sess az_survey.json versionCheck.json service_principal_entries.bin; do
+        [ -f "$src/$f" ] && cp "$src/$f" "$dst/$f"
+    done
+    chmod 600 "$dst/msal_token_cache.json" "$dst/service_principal_entries.bin" 2>/dev/null || true
+    echo "✓ Synced Azure CLI credentials from host"
+}
+
 # Reuse a Linux build matching the host CLI; download each version only once.
 sync_codex_cli() {
     python3 "$SCRIPT_DIR/scripts/sync-cli-cache.py" codex "$1"
@@ -150,6 +168,8 @@ fi
 if [ "$REPO_OVERRIDE" = "opendex" ]; then
     sync_opendex_key
 fi
+
+sync_azure_credentials
 
 # Refresh the shared Claude Code session from the host Keychain so this launch
 # re-authenticates every running container, not just this one.
