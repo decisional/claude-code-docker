@@ -29,3 +29,6 @@ desktop/out/
 
 # Shared Linux CLI releases downloaded for desktop sessions
 cli-data/
+
+# Short-lived AWS credentials written by scripts/aws-evals-refresh.sh
+aws-runtime/
