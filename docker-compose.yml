@@ -5,16 +5,20 @@ services:
     image: llm-docker-claude-code:latest
     stdin_open: true
     tty: true
+    # Reap dead processes; without this they pile up under `tail -f`.
+    init: true
     env_file:
       - .env
       # Long-lived Claude Code tokens from `claude setup-token`, kept outside the
       # repo. Each file holds CLAUDE_CODE_OAUTH_TOKEN=...; the later file wins.
       # With neither present, containers use the host Keychain session that
       # cc-start syncs into claude-data/.credentials.json.
-      - path: ../anthropic.env
-        required: false
-      - path: ../anthropic-tools.env
-        required: false
+      # Disabled 2026-11-19: CLAUDE_CODE_OAUTH_TOKEN overrides the synced adit
+      # session in claude-data/.credentials.json. Uncomment to go back to the token files.
+      # - path: ../anthropic.env
+      #   required: false
+      # - path: ../anthropic-tools.env
+      #   required: false
     environment:
       # LLM CLI selection (claude or codex)
       - LLM_TYPE=${LLM_TYPE:-claude}
@@ -38,9 +42,13 @@ services:
       - LOKI_PASSWORD=${LOKI_PASSWORD}
       # Dev server port (passed to container so agents know which port to use)
       - DEV_PORT=${DEV_PORT:-3000}
+      # Short-lived AWS credentials refreshed by the host (scripts/aws-evals-refresh.sh)
+      - AWS_CONFIG_FILE=/run/aws-evals/config
     volumes:
       # Mount shared directory (read-only, accessible by all instances)
       - ./shared:/shared:ro
+      # Short-lived AWS credentials for evals (read-only; written by the host)
+      - ./aws-runtime:/run/aws-evals:ro
       # Mount Claude credentials with write access (for memories and settings)
       - ./claude-data:/home/node/.claude
       # Mount Codex credentials with write access (for sessions and settings)

@@ -1209,8 +1209,17 @@ app.whenReady().then(async () => {
   createWindow();
   await refreshSessionsFromDocker();
 
+  // Skip a tick while the last poll is still running, so docker calls don't
+  // pile up when the daemon is slow.
+  let polling = false;
   refreshInterval = setInterval(() => {
-    refreshSessionsFromDocker().catch(() => {});
+    if (polling) return;
+    polling = true;
+    refreshSessionsFromDocker()
+      .catch(() => {})
+      .finally(() => {
+        polling = false;
+      });
   }, 5000);
 });
 
